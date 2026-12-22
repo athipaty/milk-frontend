@@ -1,72 +1,49 @@
-import { useMemo } from "react";
-import SwipeItem from "./SwipeItem";
-import { sgDate } from "../utils/date";
+import { useState } from "react";
+import { addDays, clock, dayKey, durationMinutes, formatMinutes } from "../utils/date";
 
-export default function History({ records, onDelete, onEdit }) {
-  const { today, yesterday } = useMemo(() => {
-    const now = new Date();
-    const today = sgDate(now);
-    const y = new Date(now);
-    y.setDate(y.getDate() - 1);
-    const yesterday = sgDate(y);
-    return { today, yesterday };
-  }, []);
+const PAGE = 3;
 
-  const groups = { Today: [], Yesterday: [], Older: [] };
-  records.forEach((r) => {
-    const d = sgDate(r.startTime);
-    if (d === today) groups.Today.push(r);
-    else if (d === yesterday) groups.Yesterday.push(r);
-    else groups.Older.push(r);
-  });
-
-  const latestId = useMemo(() => {
-    if (records.length === 0) return null;
-    return [...records].sort((a, b) => new Date(b.time) - new Date(a.time))[0]._id;
-  }, [records]);
-
-  const hasAny = Object.values(groups).some((list) => list.length > 0);
-
-  if (!hasAny) {
-    return (
-      <div className="text-center py-10 text-slate-400 text-sm animate-fadeIn">
-        <p className="text-3xl mb-2">🍼</p>
-        <p>No records yet — add your first session!</p>
-      </div>
-    );
-  }
+export default function History({ records, now, onEdit }) {
+  const [shown, setShown] = useState(PAGE);
+  const byDay = {};
+  for (const r of records) (byDay[dayKey(r.startTime)] ??= []).push(r);
+  const days = Object.entries(byDay);
+  const name = (key) =>
+    key === dayKey(now) ? "Today"
+      : key === dayKey(addDays(now, -1)) ? "Yesterday"
+        : new Date(`${key}T12:00`).toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short" });
 
   return (
-    <div className="space-y-5 animate-fadeIn">
-      <h2 className="text-sm font-bold text-slate-700">📋 History</h2>
-      {Object.entries(groups).map(([title, list]) =>
-        list.length > 0 ? (
-          <div key={title} className="space-y-2">
-            <div className="flex items-center gap-2">
-              <p className="text-xs font-semibold text-slate-400 uppercase tracking-widest">
-                {title}
-              </p>
-              <span className="flex-1 h-px bg-slate-200" />
-              <span className="text-[11px] text-slate-400 font-medium">
-                {list.length} session{list.length !== 1 ? "s" : ""}
-              </span>
-            </div>
-
-            <div className="space-y-2">
-              {list.map((r) => (
-                <SwipeItem
-                  key={r._id}
-                  record={r}
-                  title={title}
-                  isLatest={r._id === latestId}
-                  onDelete={onDelete}
-                  onEdit={onEdit}
-                />
-              ))}
-            </div>
-          </div>
-        ) : null
+    <section className="space-y-4">
+      {days.slice(0, shown).map(([key, list]) => (
+        <div key={key}>
+          <h2 className="flex justify-between px-1 mb-1.5 font-bold text-slate-800">
+            {name(key)}
+            <span className="font-medium text-slate-500 tabular-nums">
+              {list.reduce((s, r) => s + Number(r.amount), 0)} ml
+            </span>
+          </h2>
+          <ul className="bg-white rounded-3xl divide-y divide-slate-100 overflow-hidden">
+            {list.map((r) => (
+              <li key={r._id}>
+                <button onClick={() => onEdit(r)} data-id={r._id}
+                  className="w-full min-h-[56px] px-4 flex items-center gap-3 text-left active:bg-slate-50">
+                  <b className="w-16 text-blue-700 tabular-nums">{r.amount} ml</b>
+                  <span className="flex-1 text-slate-700 text-sm tabular-nums">
+                    {clock(r.startTime)} – {clock(r.endTime)}
+                    <span className="block text-slate-500">{formatMinutes(durationMinutes(r.startTime, r.endTime))}</span>
+                  </span>
+                  <span className="text-sm font-semibold text-blue-700">Edit</span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        </div>
+      ))}
+      {days.length > shown && (
+        <button onClick={() => setShown(shown + 7)}
+          className="w-full min-h-[44px] font-semibold text-blue-700">Show older days</button>
       )}
-    </div>
+    </section>
   );
 }

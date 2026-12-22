@@ -7,9 +7,6 @@ const api = axios.create({
 // GET all records
 export const fetchMilk = () => api.get("/");
 
-// GET today summary
-export const fetchTodayTotal = () => api.get("/summary/today");
-
 // POST new record
 export const createMilk = (payload) => api.post("/", payload);
 
