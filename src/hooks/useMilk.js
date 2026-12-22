@@ -1,58 +1,52 @@
-import { useEffect, useState } from "react";
-import {
-  fetchMilk,
-  fetchTodayTotal,
-  createMilk,
-  deleteMilk,
-  updateMilk,
-} from "../api/milkApi";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { fetchMilk, createMilk, updateMilk, deleteMilk } from "../api/milkApi";
+
+const newestFirst = (list) =>
+  [...list].sort((a, b) => new Date(b.startTime) - new Date(a.startTime));
 
 export default function useMilk() {
-  const [records, setRecords] = useState([]);
-  const [total, setTotal] = useState(0);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState(null);
+  const [records, setRecords] = useState(null); // null = not loaded yet
+  const [error, setError] = useState(false);
 
-  const reload = async () => {
-    setLoading(true);
-    setError(null);
-    try {
-      const [r, t] = await Promise.all([fetchMilk(), fetchTodayTotal()]);
-      setRecords(r.data || []);
-      setTotal(t.data?.total || 0);
-    } catch (e) {
-      setError(e?.response?.data?.message || "Failed to load data");
-    } finally {
-      setLoading(false);
-    }
-  };
+  const changes = useRef(0);
+
+  const reload = useCallback(() => {
+    const before = changes.current;
+    return fetchMilk().then(
+      ({ data }) => {
+        // Something was saved while this was loading, so this list is out of date.
+        // The save starts its own reload.
+        if (before !== changes.current) return;
+        setRecords(newestFirst(data || []));
+        setError(false);
+      },
+      () => setError(true)
+    );
+  }, []);
 
   useEffect(() => {
     reload();
-  }, []);
+    const onVisible = () => document.visibilityState === "visible" && reload();
+    document.addEventListener("visibilitychange", onVisible);
+    return () => document.removeEventListener("visibilitychange", onVisible);
+  }, [reload]);
 
-  const addRecord = async (payload) => {
-    await createMilk(payload);
+  // Both reject on failure, so the form can stay open and say so.
+  const save = async (id, value) => {
+    const { data } = id
+      ? await updateMilk(id, value)
+      : await createMilk({ ...value, type: "breast" });
+    if (!data) throw new Error("Record no longer exists");
+    changes.current++;
+    setRecords((list) => list && newestFirst([...list.filter((r) => r._id !== data._id), data]));
     reload();
   };
-
-  const removeRecord = async (id) => {
+  const remove = async (id) => {
     await deleteMilk(id);
+    changes.current++;
+    setRecords((list) => list && list.filter((r) => r._id !== id));
     reload();
   };
 
-  const editRecord = async (id, payload) => {
-    await updateMilk(id, payload);
-    reload();
-  };
-
-  return {
-    records,
-    total,
-    loading,
-    error,
-    addRecord,
-    removeRecord,
-    editRecord,
-  };
+  return { records, error, reload, save, remove };
 }

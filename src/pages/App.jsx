@@ -1,89 +1,51 @@
 import { useState } from "react";
 import useMilk from "../hooks/useMilk";
-
-import TotalCard from "../components/TotalCard";
-import StatsStrip from "../components/StatsStrip";
-import Chart from "../components/Chart";
+import useNow from "../hooks/useNow";
+import Summary from "../components/Summary";
+import Week from "../components/Week";
 import TimeOfDayChart from "../components/TimeOfDayChart";
 import History from "../components/History";
-import AddBar from "../components/AddBar";
-import DeleteModal from "../components/DeleteModal";
-import EditModal from "../components/EditModal";
+import SessionSheet from "../components/SessionSheet";
 
 export default function App() {
-  const {
-    records,
-    total,
-    loading,
-    error,
-    addRecord,
-    removeRecord,
-    editRecord,
-  } = useMilk();
-
-  const [confirmId, setConfirmId] = useState(null);
-  const [editing, setEditing] = useState(null);
+  const { records, error, reload, save, remove } = useMilk();
+  const now = useNow();
+  const [sheet, setSheet] = useState(null); // null, "new" or a record
 
   return (
-    <div className="min-h-screen bg-slate-100 pb-60">
-      {/* Header */}
-      <header className="bg-white border-b border-slate-200 sticky top-0 z-10 shadow-sm">
-        <div className="max-w-md mx-auto px-4 py-3 flex items-center gap-2">
-          <span className="text-2xl">🍼</span>
-          <h1 className="text-lg font-bold text-slate-800 tracking-tight">Milk Tracker</h1>
-        </div>
+    <div className="min-h-screen bg-slate-100 pb-28">
+      <header className="bg-white px-4 py-3">
+        <h1 className="max-w-md mx-auto text-lg font-bold text-slate-800">🍼 Milk Tracker</h1>
       </header>
-
-      <div className="max-w-md mx-auto px-4 pt-4 space-y-3">
-        <TotalCard total={total} />
-        <StatsStrip records={records} />
-        <Chart records={records} />
-        <TimeOfDayChart records={records} />
-
-        {loading && (
-          <div className="flex items-center justify-center gap-2 py-4 text-slate-400 text-sm">
-            <svg className="animate-spin h-4 w-4" viewBox="0 0 24 24" fill="none">
-              <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"/>
-              <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8z"/>
-            </svg>
-            Loading…
-          </div>
-        )}
-
+      <main className="max-w-md mx-auto px-4 pt-4 space-y-4">
         {error && (
-          <div className="bg-red-50 border border-red-200 text-red-600 rounded-2xl p-3 text-sm text-center animate-fadeIn">
-            ⚠️ {error}
+          <div role="alert" className="bg-red-50 text-red-700 rounded-2xl p-3 text-sm font-medium flex items-center gap-2">
+            <span className="flex-1">{records ? "Couldn't refresh. Showing the last loaded records." : "Couldn't load your records."}</span>
+            <button onClick={reload} className="min-h-[44px] px-3 font-bold">Try again</button>
           </div>
         )}
-
-        <History
-          records={records}
-          onDelete={(id) => setConfirmId(id)}
-          onEdit={(record) => setEditing(record)}
-        />
+        <Summary records={records} now={now} />
+        {!records && !error && (
+          <p role="status" className="bg-white rounded-3xl p-5 text-slate-600 text-center">
+            Loading your records… The server can take up to a minute to wake up.
+          </p>
+        )}
+        {records?.length === 0 && <p className="py-8 text-center text-slate-500">No sessions yet. Log your first one below.</p>}
+        {records?.length > 0 && (
+          <>
+            <History records={records} now={now} onEdit={setSheet} />
+            <Week records={records} now={now} />
+            <TimeOfDayChart records={records} />
+          </>
+        )}
+      </main>
+      <div className="fixed bottom-0 inset-x-0 z-20 bg-white border-t border-slate-200 px-4 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))]">
+        <button id="log" onClick={() => setSheet("new")}
+          className="block w-full max-w-md mx-auto h-12 rounded-xl bg-blue-600 text-white font-bold">＋ Log a session</button>
       </div>
-
-      <AddBar onAdd={addRecord} />
-
-      {confirmId && (
-        <DeleteModal
-          onCancel={() => setConfirmId(null)}
-          onConfirm={() => {
-            removeRecord(confirmId);
-            setConfirmId(null);
-          }}
-        />
-      )}
-
-      {editing && (
-        <EditModal
-          record={editing}
-          onClose={() => setEditing(null)}
-          onSave={(id, payload) => {
-            editRecord(id, payload);
-            setEditing(null);
-          }}
-        />
+      {sheet && (
+        <SessionSheet key={sheet._id ?? "new"} record={sheet === "new" ? null : sheet} now={now}
+          onSave={save} onDelete={remove} onClose={() => setSheet(null)} />
       )}
     </div>
   );
