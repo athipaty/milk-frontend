@@ -56,7 +56,7 @@ export default function SessionSheet({ record, now, onSave, onDelete, onClose })
           <input id="amount" type="number" inputMode="numeric" min="1" value={amount}
             onChange={(e) => setAmount(e.target.value)} className={`${field} mt-1`} />
           <div className="flex gap-2 mt-2">
-            {[60, 90, 120, 150].map((n) => (
+            {[10, 20, 30, 40].map((n) => (
               <button type="button" key={n} onClick={() => setAmount(String(n))}
                 className={`flex-1 h-11 rounded-xl font-semibold ${Number(amount) === n ? "bg-blue-600 text-white" : "bg-blue-50 text-blue-700"}`}>{n}</button>
             ))}
